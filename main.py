@@ -1,3 +1,4 @@
+import os
 import json
 import time
 from typing import List
@@ -8,18 +9,32 @@ from rank_bm25 import BM25Okapi
 from google import genai
 from google.genai import types
 from google.genai.errors import APIError
-from google.colab import userdata
+from dotenv import load_dotenv
 
+load_dotenv()
 # ==========================================
 # 1. Initialize Client & Auto-Discover Flash Models
 # ==========================================
-client = genai.Client(api_key=userdata.get('GEMINI_API_KEY'))
+client = genai.Client(api_key=os.getenv('GEMINI_API_KEY'))
 
 available_models = [
     m.name.replace("models/", "")
     for m in client.models.list()
     if "generateContent" in (m.supported_actions or []) and "flash" in m.name
 ]
+
+def generate(contents, config=None):
+    try:
+        return client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=contents,
+            config=config
+        )
+    except APIError as e:
+        if e.code in (404, 429, 503):
+            time.sleep(1)
+        else:
+            raise e
 
 def generate_with_fallback(contents, config=None):
     for attempt in range(3):
@@ -105,7 +120,7 @@ def process_pdf_ui(pdf_file, progress=gr.Progress()):
         uploaded_pdf = client.files.get(name=uploaded_pdf.name)
 
     try:
-        md_resp = generate_with_fallback(
+        md_resp = generate(
             contents=[
                 uploaded_pdf,
                 "Extract all specification tables from this PDF into clean Markdown tables. Preserve Japanese text exactly and unmerge vertically merged cells."
@@ -128,7 +143,7 @@ def process_pdf_ui(pdf_file, progress=gr.Progress()):
     Use the Company Glossary to understand internal jargon. Do NOT translate to English yet.
     ### Company Glossary:\n{glossary_json}\n### Specification Table:\n{md_table}
     """
-    jp_resp = generate_with_fallback(
+    jp_resp = generate(
         contents=jp_prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -145,7 +160,7 @@ def process_pdf_ui(pdf_file, progress=gr.Progress()):
     Strictly enforce the Company Glossary terms. Set `needs_hitl_review` to true if confidence < 0.85 or jargon is ambiguous.
     ### Company Glossary:\n{glossary_json}\n### Japanese Spec:\n{jp_spec.model_dump_json(indent=2)}
     """
-    en_resp = generate_with_fallback(
+    en_resp = generate(
         contents=en_prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -170,7 +185,7 @@ def process_pdf_ui(pdf_file, progress=gr.Progress()):
         })
     df = pd.DataFrame(rows_data)
 
-    output_json_path = "/content/translated_spec.json"
+    output_json_path = "translated_spec.json"
     with open(output_json_path, "w", encoding="utf-8") as f:
         f.write(en_spec.model_dump_json(indent=2))
 

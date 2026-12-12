@@ -1,1 +1,6 @@
-gradio rank_bm25 google-genai pydantic pandas
+gradio
+rank_bm25
+google-genai
+pydantic
+pandas
+python-dotenv
