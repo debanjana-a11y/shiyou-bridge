@@ -24,17 +24,19 @@ available_models = [
 ]
 
 def generate(contents, config=None):
-    try:
-        return client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=contents,
-            config=config
-        )
-    except APIError as e:
-        if e.code in (404, 429, 503):
-            time.sleep(1)
-        else:
-            raise e
+    for attempt in range(3):
+        try:
+            return client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=contents,
+                config=config
+            )
+        except APIError as e:
+            if e.code in (404, 429, 503):
+                time.sleep(1)
+            else:
+                raise e
+        time.sleep(10)
 
 def generate_with_fallback(contents, config=None):
     for attempt in range(3):
@@ -185,7 +187,9 @@ def process_pdf_ui(pdf_file, progress=gr.Progress()):
         })
     df = pd.DataFrame(rows_data)
 
-    output_json_path = "/output/translated_spec.json"
+    output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+    os.makedirs(output_dir, exist_ok=True)
+    output_json_path = os.path.join(output_dir, "translated_spec.json")
     with open(output_json_path, "w", encoding="utf-8") as f:
         f.write(en_spec.model_dump_json(indent=2))
 
