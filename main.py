@@ -185,7 +185,7 @@ def process_pdf_ui(pdf_file, progress=gr.Progress()):
         })
     df = pd.DataFrame(rows_data)
 
-    output_json_path = "translated_spec.json"
+    output_json_path = "/output/translated_spec.json"
     with open(output_json_path, "w", encoding="utf-8") as f:
         f.write(en_spec.model_dump_json(indent=2))
 
